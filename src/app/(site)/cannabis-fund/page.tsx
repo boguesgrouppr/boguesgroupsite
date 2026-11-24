@@ -13,8 +13,7 @@ import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import Hero from "@/components/Hero";
 
 // Strategy-call link from the previous page, minus its stale ?month=2025-12 param.
-const CALENDLY_URL =
-  "https://calendly.com/info-2p0/15-min-roundtable-discussion";
+const CALENDLY_URL = "https://calendar.app.google/8zbtF2JpVESAXcZR7";
 // TODO: swap for the lead form once decided; Calendly is the interim destination.
 const APPLY_URL = CALENDLY_URL;
 const LEAF_IMAGE = "/media/2026/cannabis-leaves.jpg";
@@ -338,7 +337,8 @@ function ImageLightbox({
             className="object-contain"
           />
         </div>
-      </motion.div>OVERVIEW_IMAGE
+      </motion.div>
+      OVERVIEW_IMAGE
     </motion.div>
   );
 }
