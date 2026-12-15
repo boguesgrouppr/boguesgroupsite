@@ -19,6 +19,7 @@ import {
   FileDown,
 } from "lucide-react";
 import Image from "next/image";
+import { SITE_URL } from "@/lib/redirects";
 
 export const dynamic = "force-static";
 export const revalidate = 60;
@@ -27,13 +28,14 @@ export const metadata: Metadata = {
   title: "Bogues Group - North Carolina's Premier PR Firm",
   description:
     "Strategic public relations, marketing, and branding that elevate your brand and deliver results. Bogues Group is North Carolina's premier PR firm.",
+  alternates: { canonical: `${SITE_URL}/` },
   openGraph: {
     title: "Bogues Group - North Carolina's Premier PR Firm",
     description:
       "Strategic public relations, marketing, and branding that elevate your brand and deliver results.",
     type: "website",
     siteName: "Bogues Group",
-    url: "/",
+    url: `${SITE_URL}/`,
   },
   twitter: {
     card: "summary_large_image",

@@ -4,9 +4,8 @@ import { useState } from "react";
 import Image from "next/image";
 import NavLink from "@/components/NavLink";
 import { toMediaUrl } from "@/lib/media-url";
-
-const REGISTER_URL =
-  "https://continuinged.cpcc.edu/search/publicCourseSearchDetails.do?method=load&courseId=52828144#courseSectionDetails_52834658";
+import { CPCC } from "./cpcc-config";
+const REGISTER_URL = CPCC.registration.url;
 
 const brittneyImage = toMediaUrl(
   "/media/2025/08/Brittney-Bogues-Founder-CIO-of-Bogues-Group-1-1-696x464-1.webp",
@@ -105,6 +104,10 @@ const whyChoose = [
 
 const faqs: FaqItem[] = [
   {
+    question: "When does the next course start?",
+    answer: `The next course starts ${CPCC.courseStart.label}. Join the info session on ${CPCC.infoSession.label} to ask questions before you register.`,
+  },
+  {
     question: "Who should take this course?",
     answer:
       "Professionals looking to strengthen their communication skills, personal brand, and professional visibility.",
@@ -130,6 +133,52 @@ const faqs: FaqItem[] = [
       "No. The course is designed for professionals at all career stages.",
   },
 ];
+
+function KeyDates({ light = false }: { light?: boolean }) {
+  const text = light ? "text-gray-700" : "text-white/90";
+  return (
+    <dl className={`grid gap-4 text-sm sm:grid-cols-2 ${text}`}>
+      <div>
+        <dt className="text-xs font-bold uppercase tracking-[0.14em] text-gold">
+          Info session
+        </dt>
+        <dd className="mt-1 font-semibold">
+          <time dateTime={CPCC.infoSession.startsAt}>
+            {CPCC.infoSession.label}
+          </time>
+          {CPCC.infoSession.url && (
+            <a
+              href={CPCC.infoSession.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-2 underline underline-offset-2"
+            >
+              Sign up
+            </a>
+          )}
+        </dd>
+      </div>
+      <div>
+        <dt className="text-xs font-bold uppercase tracking-[0.14em] text-gold">
+          Course starts
+        </dt>
+        <dd className="mt-1 font-semibold">
+          <time dateTime={CPCC.courseStart.date}>{CPCC.courseStart.label}</time>
+        </dd>
+      </div>
+      {CPCC.registration.deadlineLabel && (
+        <div className="sm:col-span-2">
+          <dt className="text-xs font-bold uppercase tracking-[0.14em] text-gold">
+            Register by
+          </dt>
+          <dd className="mt-1 font-semibold">
+            {CPCC.registration.deadlineLabel}
+          </dd>
+        </div>
+      )}
+    </dl>
+  );
+}
 
 function SectionEyebrow({ children }: { children: string }) {
   return (
@@ -452,6 +501,7 @@ function StickyRegisterCard() {
           The Applied Communications &amp; Branding Certificate gives you
           practical communication and branding skills you can apply immediately.
         </p>
+        <div className="mt-5"><KeyDates light /></div>
         <p className="mt-5 text-xs font-bold uppercase tracking-[0.14em] text-gold">
           You&apos;ll Gain
         </p>
@@ -519,6 +569,7 @@ export default function Cpcc() {
                 Learn More
               </NavLink>
             </div>
+            <div className="mt-8"><KeyDates /></div>
             <div className="mt-8 grid gap-3 sm:grid-cols-2">
               {heroValuePoints.map((point) => (
                 <div
