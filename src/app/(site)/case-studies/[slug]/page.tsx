@@ -2,6 +2,7 @@ import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import NavLink from "@/components/NavLink";
+import CaseStudyCtaButton from "@/components/case-studies/CaseStudyCtaButton";
 import CaseStudyPdfDownload from "@/components/case-studies/CaseStudyPdfDownload";
 import VimeoEmbed from "@/components/case-studies/VimeoEmbed";
 import JsonLd from "@/components/JsonLd";
@@ -11,6 +12,7 @@ import {
   getCategoryLabel,
   getPublishedCaseStudySlugs,
 } from "@/lib/case-studies";
+import { getResultHighlight } from "@/lib/case-study-headline";
 import { getSiteOrigin, toAbsoluteMediaUrl } from "@/lib/media-url";
 import { BOGUES_ORGANIZATION } from "@/lib/structured-data";
 
@@ -98,7 +100,7 @@ export default async function CaseStudyPage({
     notFound();
   }
 
-  const hasCta = Boolean(caseStudy.cta_label && caseStudy.cta_url);
+  const highlight = getResultHighlight(caseStudy.slug, caseStudy.key_metrics);
   const pageUrl = `${getSiteOrigin()}/case-studies/${slug}`;
   const imageUrl = toAbsoluteMediaUrl(caseStudy.cover_image_url ?? "");
   const description =
@@ -191,6 +193,41 @@ export default async function CaseStudyPage({
             </p>
           )}
 
+          <div
+            className={`mt-8 flex flex-col gap-5 sm:flex-row sm:items-center ${
+              highlight
+                ? "rounded-xl border border-white/15 bg-white/5 px-5 py-5 sm:justify-between sm:px-6"
+                : "sm:justify-start"
+            }`}
+          >
+            {highlight && (
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-gold">
+                  Result
+                </p>
+                {highlight.kind === "override" ? (
+                  <p className="mt-1 font-heading text-xl font-bold text-white sm:text-2xl">
+                    {highlight.text}
+                  </p>
+                ) : (
+                  <p className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <span className="font-heading text-3xl font-bold text-gold sm:text-4xl">
+                      {highlight.value}
+                    </span>
+                    <span className="text-base font-medium text-white/80 sm:text-lg">
+                      {highlight.label}
+                    </span>
+                  </p>
+                )}
+              </div>
+            )}
+            <CaseStudyCtaButton
+              label={caseStudy.cta_label}
+              url={caseStudy.cta_url}
+              className="w-full shrink-0 text-center sm:w-auto"
+            />
+          </div>
+
           {caseStudy.cover_image_url && (
             <div className="relative mt-8 aspect-[16/9] overflow-hidden rounded-xl shadow-xl">
               <Image
@@ -261,27 +298,12 @@ export default async function CaseStudyPage({
           </section>
         )}
 
-        {hasCta && (
-          <section className="pt-2">
-            {caseStudy.cta_url.startsWith("http") ? (
-              <a
-                href={caseStudy.cta_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-block rounded-lg bg-gold px-8 py-4 text-base font-bold text-[#021f2e] shadow-lg transition-all duration-200 hover:scale-[1.03] hover:bg-[#e5c256] hover:shadow-xl"
-              >
-                {caseStudy.cta_label}
-              </a>
-            ) : (
-              <NavLink
-                href={caseStudy.cta_url}
-                className="inline-block rounded-lg bg-gold px-8 py-4 text-base font-bold text-[#021f2e] shadow-lg transition-all duration-200 hover:scale-[1.03] hover:bg-[#e5c256] hover:shadow-xl"
-              >
-                {caseStudy.cta_label}
-              </NavLink>
-            )}
-          </section>
-        )}
+        <section className="pt-2">
+          <CaseStudyCtaButton
+            label={caseStudy.cta_label}
+            url={caseStudy.cta_url}
+          />
+        </section>
 
         {caseStudy.pdf_url && <CaseStudyPdfDownload slug={caseStudy.slug} />}
 
