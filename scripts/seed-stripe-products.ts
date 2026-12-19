@@ -1,121 +1,106 @@
 /**
- * One-time / idempotent seed script — creates Stripe Products + Prices
- * for the Brand Builder Workbook checkout tiers.
+ * Idempotent seed script for the Brand Builder Workbook Stripe Products and Prices.
  *
- * Usage:
- *   STRIPE_SECRET_KEY=sk_test_xxx npx tsx scripts/seed-stripe-products.ts
+ * Usage (PowerShell):
+ *   $env:STRIPE_SECRET_KEY='sk_test_xxx'; npx tsx scripts/seed-stripe-products.ts
  *
- * Safe to re-run: checks for existing products by lookup_key before creating,
- * so it will never duplicate products/prices on repeat runs.
- *
- * Swap the key for sk_live_xxx once Britney confirms the correct Stripe
- * account — no code changes needed, just the env var.
+ * A key set in the shell takes precedence over .env.local. Use sk_live_xxx for live mode.
+ * Re-running is safe: existing prices are found by lookup_key and never duplicated.
  */
 
 import Stripe from 'stripe';
 import { config } from 'dotenv';
 import path from 'path';
+import {
+  WORKBOOK_PRODUCTS,
+  WORKBOOK_DISPLAY_ORDER,
+  type WorkbookSku,
+} from '../src/lib/workbook-products';
 
-// Load STRIPE_SECRET_KEY from .env.local, same file your Next.js app already uses
 config({ path: path.resolve(process.cwd(), '.env.local') });
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: '2026-08-26.dahlia',
-  httpClient: Stripe.createFetchHttpClient()
+  httpClient: Stripe.createFetchHttpClient(),
 });
 
-interface TierDefinition {
-  tier: 'digital' | 'printed' | 'bundle';
-  name: string;
-  description: string;
-  priceCents: number;
-  lookupKey: string;
-}
+const STRIPE_COPY: Readonly<Record<WorkbookSku, { name: string; description: string }>> = {
+  single: {
+    name: 'Brand Builder Workbook - Single',
+    description: 'One printed copy of The Complete Brand Builder Workbook, shipped to you.',
+  },
+  group_10_pack: {
+    name: 'Brand Builder Workbook - Group 10-Pack',
+    description: 'Ten printed copies of The Complete Brand Builder Workbook, shipped to one address.',
+  },
+  bundle_kit: {
+    name: 'Brand Builder Workbook - Bundle Kit',
+    description:
+      'Printed workbook, digital copy, access to the Complete Brand Builder learning modules and a 30-minute strategy session.',
+  },
+};
 
 interface SeedResult {
-  tier: string;
+  sku: WorkbookSku;
+  envVar: string;
   priceId: string;
   status: 'created' | 'exists';
 }
 
-const TIERS: TierDefinition[] = [
-  {
-    tier: 'digital',
-    name: 'Brand Builder Workbook — Digital',
-    description: 'Instant digital download of The Complete Brand Builder Workbook (PDF).',
-    priceCents: 9900,
-    lookupKey: 'workbook_digital',
-  },
-  {
-    tier: 'printed',
-    name: 'Brand Builder Workbook — Printed',
-    description: 'Printed copy of The Complete Brand Builder Workbook, shipped to you.',
-    priceCents: 14900,
-    lookupKey: 'workbook_printed',
-  },
-  {
-    tier: 'bundle',
-    name: 'Brand Builder Workbook — Bundle',
-    description: 'Digital download + printed copy of The Complete Brand Builder Workbook.',
-    priceCents: 24900,
-    lookupKey: 'workbook_bundle',
-  },
-];
+async function seedSku(sku: WorkbookSku): Promise<SeedResult> {
+  const product = WORKBOOK_PRODUCTS[sku];
+  const lookupKey = `workbook_${sku}`;
 
-async function findExistingPrice(lookupKey: string): Promise<Stripe.Price | null> {
-  const result = await stripe.prices.list({
+  const existing = await stripe.prices.list({
     lookup_keys: [lookupKey],
     limit: 1,
     active: true,
   });
-  return result.data[0] ?? null;
-}
-
-async function seedTier(def: TierDefinition): Promise<SeedResult> {
-  const existing = await findExistingPrice(def.lookupKey);
-
-  if (existing) {
-    return { tier: def.tier, priceId: existing.id, status: 'exists' };
+  if (existing.data[0]) {
+    return { sku, envVar: product.priceEnvVar, priceId: existing.data[0].id, status: 'exists' };
   }
 
-  const product = await stripe.products.create({
-    name: def.name,
-    description: def.description,
-    metadata: { tier: def.tier },
+  const copy = STRIPE_COPY[sku];
+  const stripeProduct = await stripe.products.create({
+    name: copy.name,
+    description: copy.description,
+    metadata: { sku, tier: product.tier },
   });
 
   const price = await stripe.prices.create({
-    product: product.id,
-    unit_amount: def.priceCents,
+    product: stripeProduct.id,
+    unit_amount: product.priceCents,
     currency: 'usd',
-    lookup_key: def.lookupKey,
-    metadata: { tier: def.tier },
+    lookup_key: lookupKey,
+    metadata: { sku, tier: product.tier },
   });
 
-  return { tier: def.tier, priceId: price.id, status: 'created' };
+  return { sku, envVar: product.priceEnvVar, priceId: price.id, status: 'created' };
 }
 
 async function main(): Promise<void> {
-  if (!process.env.STRIPE_SECRET_KEY) {
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key) {
     console.error('STRIPE_SECRET_KEY env var is required.');
     process.exit(1);
   }
 
   const account = await stripe.accounts.retrieve(null);
   console.log(`Seeding into Stripe account: ${account.id} (${account.email ?? 'no email on file'})`);
-  console.log(`Mode: ${process.env.STRIPE_SECRET_KEY.startsWith('sk_live_') ? 'LIVE' : 'TEST'}\n`);
+  console.log(`Mode: ${key.startsWith('sk_live_') ? 'LIVE' : 'TEST'}\n`);
 
   const results: SeedResult[] = [];
-  for (const def of TIERS) {
-    const result = await seedTier(def);
+  for (const sku of WORKBOOK_DISPLAY_ORDER) {
+    const result = await seedSku(sku);
     results.push(result);
-    console.log(`[${result.status.toUpperCase()}] ${result.tier} → ${result.priceId}`);
+    console.log(`[${result.status.toUpperCase()}] ${result.sku} -> ${result.priceId}`);
   }
 
-  console.log('\nDone. Copy these Price IDs into your checkout route env config:\n');
+  console.log('\nDone. Add these Price IDs to .env.local and wrangler.jsonc vars:\n');
   for (const r of results) {
-    console.log(`STRIPE_PRICE_${r.tier.toUpperCase()}=${r.priceId}`);
+    console.log(`${r.envVar}=${r.priceId}`);
   }
+  console.log('\nThe old STRIPE_PRICE_DIGITAL / PRINTED / BUNDLE prices stay active until you archive them.');
 }
 
 main().catch((err) => {

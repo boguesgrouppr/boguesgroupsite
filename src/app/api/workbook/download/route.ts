@@ -8,7 +8,7 @@ function getStripeClient(): Stripe {
   }
   return new Stripe(key, {
     apiVersion: "2026-08-26.dahlia",
-    httpClient: Stripe.createFetchHttpClient()
+    httpClient: Stripe.createFetchHttpClient(),
   });
 }
 
@@ -25,7 +25,10 @@ export async function POST(request: Request) {
     body = (await request.json()) as RequestBody;
   } catch {
     console.error("[workbook/download] Invalid request body");
-    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid request body" },
+      { status: 400 },
+    );
   }
 
   const sessionId = body.session_id?.trim();
@@ -34,7 +37,7 @@ export async function POST(request: Request) {
     console.error("[workbook/download] Missing session_id in body");
     return NextResponse.json(
       { error: "Session ID is required" },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -42,7 +45,7 @@ export async function POST(request: Request) {
     console.error("[workbook/download] Missing WORKBOOK_DOWNLOAD_URL env var");
     return NextResponse.json(
       { error: "Download not configured" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 
@@ -52,23 +55,26 @@ export async function POST(request: Request) {
     const session = await stripe.checkout.sessions.retrieve(sessionId);
     tier = session.metadata?.tier;
 
-    if (session.payment_status !== "paid" || tier !== "digital") {
+    if (
+      session.payment_status !== "paid" ||
+      (tier !== "digital" && tier !== "bundle")
+    ) {
       console.error(
         "[workbook/download] Verification failed: payment_status=",
         session.payment_status,
         "| tier=",
-        tier
+        tier,
       );
       return NextResponse.json(
         { error: "Payment not verified" },
-        { status: 403 }
+        { status: 403 },
       );
     }
   } catch (err) {
     console.error("[workbook/download] Stripe session lookup failed:", err);
     return NextResponse.json(
       { error: "Payment not verified" },
-      { status: 403 }
+      { status: 403 },
     );
   }
 

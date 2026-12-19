@@ -260,7 +260,18 @@ export async function POST(req: NextRequest) {
     quantity,
     shippingAddress
   );
-
+  if (session.metadata?.affiliate) {
+    console.log(
+      "[webhooks/stripe] Affiliate sale",
+      session.metadata.affiliate,
+      "sku=",
+      session.metadata.sku,
+      "commission_cents=",
+      session.metadata.commission_cents,
+      "order=",
+      recorded.orderId
+    );
+  }
   if (!recorded.ok || !recorded.orderId) {
     console.error(
       "[webhooks/stripe] Order not recorded — returning 500 so Stripe retries. Session:",

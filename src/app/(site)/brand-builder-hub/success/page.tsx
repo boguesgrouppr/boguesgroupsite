@@ -21,7 +21,12 @@ function getStripeClient(): Stripe {
   });
 }
 
-type OrderState = "unverified" | "paid-digital" | "paid-print" | "error";
+type OrderState =
+  | "unverified"
+  | "paid-digital"
+  | "paid-print"
+  | "paid-bundle"
+  | "error";
 
 interface BrandBuilderSuccessPageProps {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -45,7 +50,10 @@ async function resolveOrderState(
     if (tier === "digital") {
       return "paid-digital";
     }
-    if (tier === "printed" || tier === "bundle") {
+    if (tier === "bundle") {
+      return "paid-bundle";
+    }
+    if (tier === "printed") {
       return "paid-print";
     }
 
@@ -134,11 +142,30 @@ export default async function BrandBuilderSuccessPage({
             </p>
           )}
 
+          {orderState === "paid-bundle" && (
+            <>
+              <p className="mt-4 leading-relaxed text-body">
+                Your payment is confirmed. Your printed workbook is being
+                prepared for shipment, and your digital copy is ready to
+                download below &mdash; it will open in a new tab.
+              </p>
+              {sessionId && (
+                <div className="mt-8">
+                  <WorkbookDownloadButton sessionId={sessionId} />
+                </div>
+              )}
+              <p className="mt-6 leading-relaxed text-body">
+                Our team will email you next steps for your learning modules
+                and your 30-minute strategy session.
+              </p>
+            </>
+          )}
+
           {(orderState === "unverified" || orderState === "paid-print") && (
             <p className="mt-4 leading-relaxed text-body">
               A receipt has been sent to your email. Digital orders will be
               available to download shortly, and printed orders will ship to
-              your billing address.
+              your shipping address.
             </p>
           )}
 
@@ -153,7 +180,9 @@ export default async function BrandBuilderSuccessPage({
             </div>
           )}
 
-          {(orderState === "paid-digital" || orderState === "paid-print") && (
+          {(orderState === "paid-digital" ||
+            orderState === "paid-print" ||
+            orderState === "paid-bundle") && (
             <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
               <NavLink
                 href="/brand-builder-hub"
