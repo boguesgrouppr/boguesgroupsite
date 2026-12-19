@@ -9,6 +9,11 @@ import VimeoEmbed from "@/components/case-studies/VimeoEmbed";
 import { toMediaUrl } from "@/lib/media-url";
 import { isValidEmail, normalizeEmail } from "@/lib/email";
 import WorkbookCheckoutButton from "@/components/WorkbookCheckoutButton";
+import {
+  WORKBOOK_PRODUCTS,
+  WORKBOOK_DISPLAY_ORDER,
+  formatUsd,
+} from "@/lib/workbook-products";
 
 interface FreeResource {
   title: string;
@@ -480,7 +485,7 @@ export default function BrandBuilderHubContent() {
           aria-labelledby="tier-modal-title"
         >
           <div
-            className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl md:p-8"
+            className="relative w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl md:p-8"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -508,58 +513,42 @@ export default function BrandBuilderHubContent() {
               id="tier-modal-title"
               className="font-heading text-2xl font-bold text-navy"
             >
-              Choose Your Format
+              Choose Your Option
             </h2>
             <p className="mt-2 text-sm text-gray-600">
-              Pick the edition of The Complete Brand Builder Workbook that works
-              best for you.
+              Pick the option that works best for you. US shipping only, added
+              at checkout.
             </p>
             <div className="mt-6 space-y-4">
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-gray-200 p-4">
-                <div>
-                  <h3 className="font-heading text-base font-bold text-navy">
-                    Digital
-                  </h3>
-                  <p className="text-sm text-gray-500">
-                    Instant download &mdash; $99
-                  </p>
-                </div>
-                <WorkbookCheckoutButton
-                  tier="digital"
-                  label="Buy Digital"
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-gold px-5 py-2.5 text-sm font-bold text-[#021f2e] shadow transition-all duration-300 hover:bg-[#e5c256]"
-                />
-              </div>
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-gray-200 p-4">
-                <div>
-                  <h3 className="font-heading text-base font-bold text-navy">
-                    Printed
-                  </h3>
-                  <p className="text-sm text-gray-500">
-                    Delivered to your door &mdash; $149
-                  </p>
-                </div>
-                <WorkbookCheckoutButton
-                  tier="printed"
-                  label="Buy Printed"
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-gold px-5 py-2.5 text-sm font-bold text-[#021f2e] shadow transition-all duration-300 hover:bg-[#e5c256]"
-                />
-              </div>
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-gray-200 p-4">
-                <div>
-                  <h3 className="font-heading text-base font-bold text-navy">
-                    Bundle
-                  </h3>
-                  <p className="text-sm text-gray-500">
-                    Digital + Printed &mdash; $249
-                  </p>
-                </div>
-                <WorkbookCheckoutButton
-                  tier="bundle"
-                  label="Buy Bundle"
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-gold px-5 py-2.5 text-sm font-bold text-[#021f2e] shadow transition-all duration-300 hover:bg-[#e5c256]"
-                />
-              </div>
+              {WORKBOOK_DISPLAY_ORDER.map((sku) => {
+                const product = WORKBOOK_PRODUCTS[sku];
+                return (
+                  <div
+                    key={sku}
+                    className="flex items-center justify-between gap-4 rounded-xl border border-gray-200 p-4"
+                  >
+                    <div>
+                      <h3 className="font-heading text-base font-bold text-navy">
+                        {product.name}
+                      </h3>
+                      <p className="text-sm text-gray-500">{product.summary}</p>
+                      <p className="mt-1 text-sm font-semibold text-navy">
+                        {formatUsd(product.priceCents)}
+                        <span className="font-normal text-gray-500">
+                          {" "}
+                          + {formatUsd(product.shippingCents)} shipping
+                          {product.maxUnits > 1 ? " per pack" : ""}
+                        </span>
+                      </p>
+                    </div>
+                    <WorkbookCheckoutButton
+                      sku={sku}
+                      label={product.buttonLabel}
+                      className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-gold px-5 py-2.5 text-sm font-bold text-[#021f2e] shadow transition-all duration-300 hover:bg-[#e5c256]"
+                    />
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

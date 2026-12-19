@@ -25,7 +25,10 @@
     "MAILCHIMP_CASE_STUDY_DOWNLOAD_TAG_NAME": "case-study-download",
     "MAILCHIMP_BLOG_DOWNLOAD_TAG_NAME": "blog-download",
     "LULU_ENV": "production",
-    "TURNSTILE_HOSTNAMES": "boguesgroup.com,www.boguesgroup.com"
+    "TURNSTILE_HOSTNAMES": "boguesgroup.com,www.boguesgroup.com",
+    "STRIPE_PRICE_SINGLE": "price_1UoNEsLvLZr1ltN0G2GWpbTu",
+    "STRIPE_PRICE_GROUP_10_PACK": "price_1UoNF6LvLZr1ltN0qxq0rnOd",
+    "STRIPE_PRICE_BUNDLE_KIT": "price_1UoNFJLvLZr1ltN0q6xRhRks",
   },
   "assets": {
     "directory": ".open-next/assets",

@@ -1,34 +1,30 @@
 "use client";
 
 import { useState, useEffect } from "react";
-
-type WorkbookTier = "digital" | "printed" | "bundle";
-
-const MAX_BULK_QUANTITY = 500;
+import { WORKBOOK_PRODUCTS, type WorkbookSku } from "@/lib/workbook-products";
 
 interface WorkbookCheckoutButtonProps {
-  tier: WorkbookTier;
+  sku: WorkbookSku;
   label?: string;
   className?: string;
 }
 
 export default function WorkbookCheckoutButton({
-  tier,
+  sku,
   label = "Buy Now",
   className = "",
 }: WorkbookCheckoutButtonProps) {
-  const [status, setStatus] = useState<"idle" | "submitting" | "error">(
-    "idle",
-  );
+  const product = WORKBOOK_PRODUCTS[sku];
+  const [status, setStatus] = useState<"idle" | "submitting" | "error">("idle");
   const [quantityInput, setQuantityInput] = useState("1");
 
-  const showQuantity = tier === "printed" || tier === "bundle";
+  const showQuantity = product.maxUnits > 1;
 
   const parsedQuantity = Number(quantityInput);
   const quantityValid =
     Number.isInteger(parsedQuantity) &&
     parsedQuantity >= 1 &&
-    parsedQuantity <= MAX_BULK_QUANTITY;
+    parsedQuantity <= product.maxUnits;
 
   useEffect(() => {
     const handlePageShow = (event: PageTransitionEvent) => {
@@ -46,8 +42,8 @@ export default function WorkbookCheckoutButton({
 
     setStatus("submitting");
 
-    const body: { tier: WorkbookTier; quantity?: number } = { tier };
-    if (showQuantity && parsedQuantity > 1) {
+    const body: { sku: WorkbookSku; quantity?: number } = { sku };
+    if (showQuantity) {
       body.quantity = parsedQuantity;
     }
 
@@ -74,21 +70,18 @@ export default function WorkbookCheckoutButton({
     <div className="flex flex-col items-end gap-2">
       {showQuantity && (
         <label className="flex items-center gap-2 text-sm text-gray-600">
-          <span>Qty</span>
+          <span>{product.quantityLabel}</span>
           <input
             type="number"
             inputMode="numeric"
             min={1}
-            max={MAX_BULK_QUANTITY}
+            max={product.maxUnits}
             step={1}
             value={quantityInput}
             onChange={(e) => setQuantityInput(e.target.value)}
-            aria-label={`Quantity for ${tier} tier`}
+            aria-label={`Quantity for ${product.name}`}
             className="w-20 rounded-lg border border-gray-300 px-3 py-2 text-sm text-navy placeholder:text-gray-400 focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/20"
           />
-          {quantityValid && (
-            <span className="text-xs text-gray-400">x {parsedQuantity}</span>
-          )}
         </label>
       )}
       <button

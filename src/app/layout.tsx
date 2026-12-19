@@ -10,6 +10,7 @@ import { ConsentProvider } from "@/contexts/ConsentProvider";
 import { CONSENT_COOKIE_NAME, type ConsentState } from "@/lib/consent";
 import JsonLd from "@/components/JsonLd";
 import { buildOrganizationSchema, buildLocalBusinessSchema } from "@/lib/jsonld";
+import AffiliateTracker from "@/components/AffiliateTracker";
 
 // Self-hosted (latin subset) so builds never depend on fonts.googleapis.com.
 // Files live in src/fonts and are copied from @fontsource packages.
@@ -110,6 +111,7 @@ export default async function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col">
+        <AffiliateTracker />
         <JsonLd data={[buildOrganizationSchema(), buildLocalBusinessSchema()]} />
         <ConsentProvider initialConsent={initialConsent}>
           <Script src="/disable-rsc-prefetch.js" strategy="beforeInteractive" />

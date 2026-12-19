@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
+import { AFFILIATE_COOKIE, normalizeAffiliateCode } from "@/lib/affiliates";
+import {
+  WORKBOOK_PRODUCTS,
+  isWorkbookSku,
+  type WorkbookSku,
+} from "@/lib/workbook-products";
 
 function getStripeClient(): Stripe {
   const key = process.env.STRIPE_SECRET_KEY;
@@ -12,103 +18,103 @@ function getStripeClient(): Stripe {
   });
 }
 
-const TIER_CONFIG = {
-  digital: {
-    priceId: process.env.STRIPE_PRICE_DIGITAL!,
-    requiresShipping: false,
-    allowBulk: false,
-  },
-  printed: {
-    priceId: process.env.STRIPE_PRICE_PRINTED!,
-    requiresShipping: true,
-    allowBulk: true,
-  },
-  bundle: {
-    priceId: process.env.STRIPE_PRICE_BUNDLE!,
-    requiresShipping: true,
-    allowBulk: true,
-  },
-} as const;
-
-type Tier = keyof typeof TIER_CONFIG;
-
-const MAX_BULK_QUANTITY = 500;
+/** Commission owed per unit sold through an affiliate link, in cents. Paid manually. Server-only. */
+const COMMISSION_CENTS: Readonly<Record<WorkbookSku, number>> = {
+  single: 7500,
+  group_10_pack: 100000,
+  bundle_kit: 10000,
+};
 
 interface CheckoutRequestBody {
-  tier: Tier;
-  email?: string;
-  quantity?: number;
+  sku?: unknown;
+  email?: unknown;
+  quantity?: unknown;
 }
 
-function isValidQuantity(qty: unknown): qty is number {
+function isValidUnits(value: unknown, max: number): value is number {
   return (
-    typeof qty === "number" &&
-    Number.isInteger(qty) &&
-    qty >= 1 &&
-    qty <= MAX_BULK_QUANTITY
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= max
   );
 }
 
 export async function POST(req: NextRequest) {
+  let body: CheckoutRequestBody;
+  try {
+    body = (await req.json()) as CheckoutRequestBody;
+  } catch {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
+
+  const { sku, email, quantity } = body;
+
+  if (!isWorkbookSku(sku)) {
+    return NextResponse.json({ error: "Invalid product" }, { status: 400 });
+  }
+
+  const product = WORKBOOK_PRODUCTS[sku];
+  const priceId = process.env[product.priceEnvVar];
+
+  if (!priceId) {
+    console.error(
+      `[checkout/workbook] Missing Stripe Price ID env var ${product.priceEnvVar} for sku: ${sku}`,
+    );
+    return NextResponse.json({ error: "Checkout not configured" }, { status: 500 });
+  }
+
+  const units: unknown = quantity ?? 1;
+  if (!isValidUnits(units, product.maxUnits)) {
+    return NextResponse.json(
+      { error: `Quantity must be an integer between 1 and ${product.maxUnits}` },
+      { status: 400 },
+    );
+  }
+
+  const customerEmail =
+    typeof email === "string" && email.trim() ? email.trim() : undefined;
+
+  const copies = product.copiesPerUnit * units;
+  const affiliate = normalizeAffiliateCode(req.cookies.get(AFFILIATE_COOKIE)?.value);
+
+  const metadata: Record<string, string> = {
+    tier: product.tier,
+    sku,
+    quantity: String(copies),
+    units: String(units),
+  };
+  if (affiliate) {
+    metadata.affiliate = affiliate;
+    metadata.commission_cents = String(COMMISSION_CENTS[sku] * units);
+  }
+
+  const origin = req.headers.get("origin") ?? "https://www.boguesgroup.com";
+
   try {
     const stripe = getStripeClient();
-
-    const body: CheckoutRequestBody = await req.json();
-    const { tier, email, quantity } = body;
-
-    if (!tier || !(tier in TIER_CONFIG)) {
-      return NextResponse.json({ error: "Invalid tier" }, { status: 400 });
-    }
-
-    const config = TIER_CONFIG[tier];
-
-    if (!config.priceId) {
-      console.error(
-        `[checkout/workbook] Missing Stripe Price ID env var for tier: ${tier}`,
-      );
-      return NextResponse.json(
-        { error: "Checkout not configured" },
-        { status: 500 },
-      );
-    }
-
-    const requestedQty = quantity ?? 1;
-
-    if (!isValidQuantity(requestedQty)) {
-      return NextResponse.json(
-        {
-          error: `Quantity must be an integer between 1 and ${MAX_BULK_QUANTITY}`,
-        },
-        { status: 400 },
-      );
-    }
-
-    if (requestedQty > 1 && !config.allowBulk) {
-      return NextResponse.json(
-        { error: `Bulk quantity is not available for the "${tier}" tier` },
-        { status: 400 },
-      );
-    }
-
-    const origin = req.headers.get('origin') ?? 'https://www.boguesgroup.com';
 
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       payment_method_types: ["card"],
-      customer_email: email,
-      phone_number_collection: {
-        enabled: tier === "printed" || tier === "bundle",
-      },
-      shipping_address_collection: config.requiresShipping
-        ? { allowed_countries: ["US"] }
-        : undefined,
-      line_items: [
+      customer_email: customerEmail,
+      phone_number_collection: { enabled: true },
+      shipping_address_collection: { allowed_countries: ["US"] },
+      shipping_options: [
         {
-          price: config.priceId,
-          quantity: requestedQty,
+          shipping_rate_data: {
+            type: "fixed_amount",
+            fixed_amount: {
+              amount: product.shippingCents * units,
+              currency: "usd",
+            },
+            display_name: "Standard shipping (US)",
+          },
         },
       ],
-      metadata: { tier, quantity: String(requestedQty) },
+      line_items: [{ price: priceId, quantity: units }],
+      metadata,
+      payment_intent_data: { metadata },
       success_url: `${origin}/brand-builder-hub/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/brand-builder-hub?checkout=cancelled`,
     });
